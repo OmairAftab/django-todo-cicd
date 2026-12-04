@@ -19,10 +19,7 @@ pipeline {
           ).trim()
 
           def repoName = repoUrl.tokenize('/').last().replaceAll(/\.git$/, '')
-          def currentBranch = env.GIT_BRANCH ?: sh(
-            script: 'git branch --show-current',
-            returnStdout: true
-          ).trim()
+          echo "Current Branch: ${env.GIT_BRANCH}"
 
           echo "Repository Name: ${repoName}"
           echo "Repository URL: ${repoUrl}"
