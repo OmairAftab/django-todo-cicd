@@ -1,15 +1,49 @@
+
 pipeline {
   agent any
 
+  options {
+    skipDefaultCheckout(true)
+  }
+
   stages {
-      stage('Build') {
+    // TASK 1: Explicit Code Checkout
+    stage('Code Checkout') {
+      steps {
+        checkout scm
+
+        script {
+          def repoUrl = sh(
+            script: 'git config --get remote.origin.url',
+            returnStdout: true
+          ).trim()
+
+          def repoName = repoUrl.tokenize('/').last().replaceAll(/\.git$/, '')
+          def currentBranch = env.GIT_BRANCH ?: sh(
+            script: 'git branch --show-current',
+            returnStdout: true
+          ).trim()
+
+          echo "Repository Name: ${repoName}"
+          echo "Repository URL: ${repoUrl}"
+          echo "Current Branch: ${currentBranch}"
+        }
+
+        echo 'Files in Jenkins workspace:'
+        sh 'ls -la'
+      }
+    }
+
+    stage('Build') {
       agent {
-        docker { image 'django:latest' }
+        docker {
+          image 'django:latest'
+        }
       }
       steps {
-            // Run the Django server in the foreground
-            sh 'python3 manage.py' 
-            echo 'Django server started. Proceeding to next stage...'
+        // Run the Django server in the foreground
+        sh 'python3 manage.py'
+        echo 'Django server started. Proceeding to next stage...'
       }
     }
 
@@ -17,21 +51,18 @@ pipeline {
       steps {
         // Build the image
         sh 'docker build -t todo .'
-        
-        // Run the container with a specific name (e.g., 'todo_container')
+
+        // Run the container
         sh 'docker run -d -p 8100:8000 --name todo_container todo'
       }
       post {
         always {
           echo 'Waiting for 2 minutes before stopping and deleting containers...'
-          // Sleep for 2 minutes before stopping and deleting containers
           sleep 120
 
-          // Stop the container using its name
           echo 'Stopping container...'
           sh 'docker stop todo_container'
 
-          // Remove the container
           echo 'Removing container...'
           sh 'docker rm todo_container'
         }
